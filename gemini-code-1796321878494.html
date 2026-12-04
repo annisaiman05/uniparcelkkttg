@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Uniparcel KKTTF - Kehadiran & Semakan Claim Gaji</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f3f5f9; }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen pb-12">
+
+  <!-- Top Navy Header -->
+  <header class="bg-[#1b3168] text-white shadow-md">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+      <!-- Brand Logo & Title -->
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-[#f37021] flex items-center justify-center shadow-md shrink-0">
+          <svg class="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M21 8l-9-5-9 5v8l9 5 9-5V8zm-9-2.7L18.2 8.7 12 12.1 5.8 8.7 12 5.3zM5 10.4l6 3.3v6.1l-6-3.3v-6.1zm8 9.4v-6.1l6-3.3v6.1l-6 3.3z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="font-extrabold text-xl tracking-tight">
+              UNIPARCEL <span class="text-[#f37021]">KKTTF</span>
+            </h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-[#2b4485] text-blue-100 border border-blue-400/30 px-2.5 py-0.5 rounded-full">
+              CAWANGAN KKTTF • ONLINE
+            </span>
+          </div>
+          <p class="text-xs text-blue-200 mt-0.5">Sistem Kehadiran (2+ Staf Serentak) & Semakan Claim Gaji</p>
+        </div>
+      </div>
+
+      <!-- Navigation Switcher & Live Clock -->
+      <div class="flex items-center gap-3 flex-wrap justify-center">
+        <div class="bg-[#13244f] p-1 rounded-xl flex items-center border border-blue-900/60">
+          <button id="btnNavStaff" onclick="switchTab('staff')"
+            class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#f37021] text-white shadow transition">
+            <span>👤</span> Portal Staf (Clock In/Out)
+          </button>
+          <button id="btnNavAdmin" onclick="switchTab('admin')"
+            class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-blue-200 hover:text-white transition">
+            <span>🔒</span> Panel Admin (Semakan Claim)
+          </button>
+        </div>
+
+        <div class="bg-[#13244f] border border-blue-800/70 rounded-xl px-3.5 py-1.5 flex items-center gap-2.5">
+          <div class="text-right">
+            <div id="liveTime" class="text-sm font-extrabold font-mono tracking-wider text-white">00:00:00</div>
+            <div id="liveDate" class="text-[10px] text-blue-200">Memuatkan tarikh...</div>
+          </div>
+          <div class="w-6 h-6 rounded-full border-2 border-[#f37021] flex items-center justify-center text-[#f37021] text-xs font-bold">
+            🕒
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 mt-6">
+
+    <!-- ==================== PORTAL STAF ==================== -->
+    <section id="portalStaff" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Kolum Kiri: Borang Kehadiran -->
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-6">
+        <div class="flex justify-between items-start mb-5">
+          <div>
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#f37021]">
+              CAWANGAN UNIPARCEL KKTTF
+            </p>
+            <h2 class="text-xl font-bold text-slate-900 mt-0.5">Rekod Kehadiran Harian Staf</h2>
+          </div>
+          <span id="statusBadge"
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span> Memuatkan...
+          </span>
+        </div>
+
+        <!-- 1. Masukkan Username Staf KKTTF (Auto-Simpan ke Senarai Staf) -->
+        <div class="mb-5">
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">
+            1. Masukkan Username Staf KKTTF <span class="text-red-500">*</span>
+          </label>
+          <div class="flex gap-2">
+            <input type="text" id="staffUsername" placeholder="Taip username anda (cth: Aiman, Nadia, Syafiq, Zul)"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-[#1b3168] focus:border-[#1b3168] outline-none transition" />
+            <button type="button" onclick="saveNewStaffManual()"
+              class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shrink-0 transition"
+              title="Simpan username ini ke senarai pilihan pantas">
+              + Simpan Nama
+            </button>
+          </div>
+          <div id="quickStaffList" class="flex flex-wrap gap-1.5 mt-2.5"></div>
+        </div>
+
+        <!-- 2. Pengesahan Lokasi GPS -->
+        <div class="border border-blue-200 bg-blue-50/40 rounded-xl p-4 mb-5">
+          <div class="flex justify-between items-center mb-3">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <span class="text-[#f37021]">🎯</span>
+              <span>2. Pengesahan Lokasi GPS (Uniparcel KKTTF)</span>
+            </div>
+            <span id="gpsStatusPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
+              Menunggu GPS
+            </span>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-xl p-3 flex justify-between items-center mb-3">
+            <div>
+              <div id="gpsCoordDisplay" class="text-xs font-bold font-mono text-slate-800">
+                Tiada koordinat lagi
+              </div>
+              <div id="gpsLocationLabel" class="text-[11px] text-slate-500 mt-0.5">
+                Sila klik "Detect GPS"
+              </div>
+            </div>
+            <a id="mapLink" href="https://maps.google.com/?q=5.64716,100.48788" target="_blank"
+              class="hidden text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1 shrink-0">
+              <span>↗</span> Peta
+            </a>
+          </div>
+
+          <div class="flex flex-wrap gap-2.5">
+            <button type="button" onclick="detectRealGPS()"
+              class="px-4 py-2 rounded-lg bg-[#1b3168] hover:bg-[#142552] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <span>📡</span> Detect GPS Sekarang
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Bukti Gambar Selfie Kehadiran -->
+        <div class="border border-amber-200 bg-amber-50/40 rounded-xl p-4 mb-6">
+          <div class="flex justify-between items-center mb-3">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <span class="text-[#f37021]">📷</span>
+              <span>3. Bukti Gambar Selfie (Clock In & Clock Out) <span class="text-red-500">*</span></span>
+            </div>
+            <span id="photoStatusPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-600">
+              Belum Ada Gambar
+            </span>
+          </div>
+
+          <div class="bg-[#0f172a] rounded-xl h-64 w-full flex flex-col items-center justify-center text-slate-300 overflow-hidden relative border border-slate-300 mb-3">
+            <video id="cameraStream" autoplay playsinline class="hidden w-full h-full object-contain"></video>
+            <canvas id="cameraCanvas" class="hidden"></canvas>
+            <img id="selfiePreview" src="" alt="Selfie Bukti" class="hidden w-full h-full object-contain" />
+            
+            <div id="selfiePlaceholder" class="text-center p-4">
+              <div class="w-11 h-11 rounded-full bg-[#f37021]/20 text-[#f37021] flex items-center justify-center mx-auto mb-2.5 text-xl">
+                👤
+              </div>
+              <p class="text-xs font-bold text-white">Ambil gambar selfie di lokasi kerja Uniparcel KKTTF</p>
+              <p class="text-[11px] text-slate-400 mt-1">Wajib sertakan gambar semasa Clock In dan juga semasa Clock Out</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2.5">
+            <button type="button" id="btnToggleCamera" onclick="toggleLiveCamera()"
+              class="px-4 py-2 rounded-lg bg-[#f37021] hover:bg-[#d95f16] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <span>📹</span> Buka Kamera
+            </button>
+            <button type="button" id="btnSnapPhoto" onclick="captureLivePhoto()"
+              class="hidden px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <span>📸</span> Tangkap Gambar
+            </button>
+          </div>
+        </div>
+
+        <!-- Clock In & Clock Out Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button id="btnClockIn" onclick="clockInAction()"
+            class="py-3 px-4 rounded-xl bg-[#2e856e] hover:bg-[#246b58] disabled:opacity-50 text-white shadow-sm flex items-center justify-center gap-2.5 transition">
+            <span class="text-base">➔</span>
+            <div class="text-left">
+              <div class="text-xs font-extrabold tracking-wide leading-tight">CLOCK IN</div>
+              <div class="text-[10px] opacity-90 font-medium">Mula Kerja + Gambar</div>
+            </div>
+          </button>
+
+          <button id="btnClockOut" onclick="clockOutAction()"
+            class="py-3 px-4 rounded-xl bg-[#e15b4b] hover:bg-[#c94a3b] disabled:opacity-50 text-white shadow-sm flex items-center justify-center gap-2.5 transition">
+            <span class="text-base">⇥</span>
+            <div class="text-left">
+              <div class="text-xs font-extrabold tracking-wide leading-tight">CLOCK OUT</div>
+              <div class="text-[10px] opacity-90 font-medium">Habis Kerja + Gambar</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Kolum Kanan: Senarai Staf Sedang Bertugas & Log Kehadiran Terkini -->
+      <div class="lg:col-span-5 space-y-5">
+        
+        <!-- Kad Senarai Staf Sedang Bertugas -->
+        <div class="bg-[#162856] text-white rounded-2xl p-5 shadow-sm relative overflow-hidden">
+          <div class="relative z-10">
+            <div class="flex justify-between items-center mb-3">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400">
+                ● STAF SEDANG BERTUGAS (LIVE DB)
+              </span>
+              <div class="flex items-center gap-2">
+                <button onclick="syncAllFromDatabase()" title="Segar semula data" class="text-[11px] bg-white/10 hover:bg-white/20 px-2 py-0.5 rounded font-semibold">
+                  🔄 Refresh
+                </button>
+                <span id="activeCountPill" class="text-[11px] bg-white/10 px-2.5 py-0.5 rounded-full font-bold">
+                  0 Orang
+                </span>
+              </div>
+            </div>
+
+            <div id="activeStaffListContainer" class="space-y-2.5">
+              <p class="text-xs text-blue-100 leading-relaxed">
+                Menyemak senarai staf aktif daripada pangkalan data...
+              </p>
+            </div>
+          </div>
+          <div class="absolute right-3 bottom-1 opacity-10 text-6xl select-none pointer-events-none">
+            🚚
+          </div>
+        </div>
+
+        <!-- Kad Log Kehadiran Terkini -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5">
+          <div class="flex justify-between items-center pb-3 mb-3 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <span class="text-[#f37021] text-sm">🕒</span>
+              <h3 class="font-bold text-slate-900 text-sm">Log Kehadiran Terkini (KKTTF)</h3>
+            </div>
+            <span id="recentCountLabel" class="text-[11px] font-medium text-slate-400">0 rekod terbaru</span>
+          </div>
+
+          <div id="recentLogsList" class="divide-y divide-slate-100">
+            <div class="py-6 text-center text-xs text-slate-400">Memuatkan rekod...</div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center">
+            <span class="text-[11px] text-slate-400">Kadar: RM5.00 / jam</span>
+            <span id="dbConnectionStatus" class="text-[11px] font-semibold text-emerald-600">● Supabase Disambung</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== LOGIN SCREEN ADMIN ==================== -->
+    <section id="adminLoginGate" class="hidden max-w-md mx-auto mt-10">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-7 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-[#1b3168] text-white flex items-center justify-center mx-auto mb-4 text-2xl shadow">
+          🔐
+        </div>
+        <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#f37021]">AKSES TERHAD ADMIN</p>
+        <h2 class="text-xl font-bold text-slate-900 mt-1">Panel Admin Uniparcel KKTTF</h2>
+        <p class="text-xs text-slate-500 mt-1.5 mb-5">
+          Sila masukkan kata laluan admin untuk menyemak rekod gambar Clock In/Out dan audit PDF claim gaji staf.
+        </p>
+
+        <form onsubmit="verifyAdminPassword(event)" class="space-y-3 text-left">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kata Laluan Admin</label>
+            <input type="password" id="adminPasswordInput" placeholder="Masukkan kata laluan admin..."
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:ring-2 focus:ring-[#1b3168] focus:border-[#1b3168] outline-none" />
+          </div>
+          <p id="adminLoginError" class="hidden text-xs font-semibold text-rose-600">
+            ❌ Kata laluan salah! Sila cuba lagi.
+          </p>
+          <button type="submit"
+            class="w-full py-2.5 px-4 rounded-xl bg-[#1b3168] hover:bg-[#142552] text-white font-bold text-xs shadow-sm transition">
+            Log Masuk Panel Admin
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== PANEL ADMIN & SEMAKAN PDF ==================== -->
+    <section id="panelAdmin" class="hidden space-y-6">
+      <div class="bg-[#1b3168] text-white rounded-2xl p-4 flex flex-wrap justify-between items-center gap-3 shadow-sm">
+        <div class="flex items-center gap-2.5">
+          <span class="text-lg">🛡️</span>
+          <div>
+            <div class="text-xs font-bold">Mod Admin Aktif — Uniparcel KKTTF</div>
+            <div class="text-[11px] text-blue-200">Semua rekod ditarik secara langsung daripada pangkalan data Supabase</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="renderAdminPanel()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold transition">
+            🔄 Muat Semula Data
+          </button>
+          <button onclick="changeAdminPassword()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold transition">
+            🔑 Tukar Password
+          </button>
+          <button onclick="logoutAdmin()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-xs font-bold transition">
+            🔒 Kunci Admin
+          </button>
+        </div>
+      </div>
+
+      <!-- Ringkasan Bulanan -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-6">
+        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-4">
+          <div>
+            <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#f37021]">PANEL ADMIN KKTTF</p>
+            <h2 class="text-xl font-bold text-slate-900">Ringkasan Jam & Gaji Bulanan Staf</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="month" id="adminMonthFilter" onchange="renderAdminPanel()"
+              class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700" />
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                <th class="py-3 px-4">Username Staf</th>
+                <th class="py-3 px-4">Bil. Shift</th>
+                <th class="py-3 px-4">Jumlah Jam Sistem</th>
+                <th class="py-3 px-4">Gaji Sepatutnya (RM5/jam)</th>
+              </tr>
+            </thead>
+            <tbody id="adminSummaryBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Log Bukti Gambar Clock In & Clock Out -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-6">
+        <div class="mb-4">
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#f37021]">BUKTI KEHADIRAN BERGAMBAR</p>
+          <h2 class="text-lg font-bold text-slate-900">Semakan Gambar Clock In & Clock Out Staf</h2>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase">
+                <th class="py-2.5 px-3">Staf</th>
+                <th class="py-2.5 px-3">Tarikh & Masa</th>
+                <th class="py-2.5 px-3">Jam</th>
+                <th class="py-2.5 px-3">Gambar Clock In</th>
+                <th class="py-2.5 px-3">Gambar Clock Out</th>
+              </tr>
+            </thead>
+            <tbody id="adminPhotoLogsBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Semakan PDF Borang Claim Gaji -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-6">
+        <div class="mb-5">
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#f37021]">AUDIT HUJUNG BULAN</p>
+          <h2 class="text-xl font-bold text-slate-900">Semak PDF Borang Claim Gaji Staf</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Muat naik PDF borang claim gaji staf untuk membandingkan tuntutan jam / RM dengan rekod sebenar Clock In & Clock Out di Uniparcel KKTTF.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">1. Pilih Username Staf</label>
+            <select id="selectAuditStaff" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">
+              <option value="">-- Pilih Staf KKTTF --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">2. Muat Naik PDF Borang Claim</label>
+            <input type="file" id="pdfClaimFile" accept="application/pdf"
+              class="block w-full text-xs text-slate-600 bg-white border border-slate-300 rounded-lg p-1.5 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-bold file:bg-[#1b3168] file:text-white cursor-pointer" />
+          </div>
+          <div>
+            <button onclick="auditPdfClaim()"
+              class="w-full py-2.5 px-4 rounded-lg bg-[#f37021] hover:bg-[#d95f16] text-white font-bold text-xs shadow-sm transition">
+              🔍 Semak & Bandingkan PDF
+            </button>
+          </div>
+        </div>
+
+        <div id="auditResultBox" class="hidden mt-5 space-y-4">
+          <div id="auditStatusAlert" class="p-4 rounded-xl border flex items-start gap-3"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="border border-slate-200 rounded-xl p-4">
+              <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Rekod Sebenar Sistem (KKTTF)</p>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex justify-between"><span class="text-slate-500">Username Staf:</span><span class="font-bold" id="resSysUser">-</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Jumlah Jam:</span><span class="font-bold text-[#1b3168]" id="resSysHours">0 jam</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Kadar Sejam:</span><span class="font-semibold">RM 5.00</span></div>
+                <div class="flex justify-between border-t pt-2 mt-2"><span class="font-bold text-slate-700">Gaji Sepatutnya:</span><span class="font-extrabold text-sm text-emerald-600" id="resSysPay">RM 0.00</span></div>
+              </div>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-4">
+              <p class="text-[11px] font-bold uppercase text-slate-400 mb-2">Bacaan Dari PDF Borang Claim</p>
+              <div class="space-y-1.5 text-xs">
+                <div class="flex justify-between"><span class="text-slate-500">Semakan Nama:</span><span class="font-bold" id="resPdfName">-</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Jam Dalam PDF:</span><span class="font-bold" id="resPdfHours">-</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Tuntutan RM Dalam PDF:</span><span class="font-bold" id="resPdfPay">-</span></div>
+                <div class="flex justify-between border-t pt-2 mt-2"><span class="font-bold text-slate-700">Perbezaan:</span><span class="font-extrabold text-sm" id="resDiffPay">RM 0.00</span></div>
+              </div>
+            </div>
+          </div>
+
+          <details class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+            <summary class="font-bold text-slate-700 cursor-pointer">Papar Teks Yang Dibaca Dari PDF</summary>
+            <pre id="rawPdfText" class="mt-2 whitespace-pre-wrap text-[11px] font-mono bg-white p-3 rounded border border-slate-200 max-h-40 overflow-y-auto"></pre>
+          </details>
+        </div>
+      </div>
+
+      <!-- Gabung Semua PDF Borang Claim Staf -> PDF Summary (Format PPP) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-6">
+        <div class="mb-5">
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-[#f37021]">PENJANAAN SENARAI PEMBAYARAN (PPP)</p>
+          <h2 class="text-xl font-bold text-slate-900">Gabung Semua PDF Borang Claim → PDF Summary</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Muat naik semua PDF borang tuntutan bayaran petugas Uniparcel sekaligus (boleh pilih banyak fail). Sistem akan mengekstrak Nama, No. IC, No. Matrik, Bank, No. Akaun & Jumlah RM untuk menghasilkan PDF Summary format Pusat Perumahan Pelajar (PPP).
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">1. Pilih Semua PDF Borang Claim Staf (Boleh pilih banyak sekali)</label>
+            <input type="file" id="batchClaimPdfs" accept="application/pdf" multiple
+              class="block w-full text-xs text-slate-600 bg-white border border-slate-300 rounded-lg p-1.5 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-bold file:bg-[#1b3168] file:text-white cursor-pointer" />
+          </div>
+          <div>
+            <button type="button" id="btnReadBatchPdfs" onclick="parseBatchClaimPdfs()"
+              class="w-full py-2.5 px-4 rounded-lg bg-[#1b3168] hover:bg-[#142552] text-white font-bold text-xs shadow-sm transition">
+              📥 Baca & Gabung Semua PDF
+            </button>
+          </div>
+        </div>
+
+        <div id="batchSummarySection" class="hidden mt-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-blue-50/50 border border-blue-200 p-4 rounded-xl">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Tempoh Tugasan (Mula)</label>
+              <input type="text" id="summaryStartDate" placeholder="cth: 2-November-26"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Tempoh Tugasan (Hingga)</label>
+              <input type="text" id="summaryEndDate" placeholder="cth: 30-November-26"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">Tabung Dikenakan</label>
+              <input type="text" id="summaryTabung" value="5029-00002"
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <p class="text-xs text-slate-500">Semak atau sunting terus maklumat di bawah sebelum jana PDF:</p>
+            <button type="button" onclick="addEmptyBatchRow()"
+              class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">
+              + Tambah Baris Manual
+            </button>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs border-collapse min-w-[780px]">
+              <thead>
+                <tr class="bg-slate-900 text-white uppercase text-[11px]">
+                  <th class="py-2.5 px-2 text-center w-10">Bil</th>
+                  <th class="py-2.5 px-2">Nama</th>
+                  <th class="py-2.5 px-2">No. Kad Pengenalan</th>
+                  <th class="py-2.5 px-2">No. Matrik</th>
+                  <th class="py-2.5 px-2">Nama Bank</th>
+                  <th class="py-2.5 px-2">No. Akaun Bank</th>
+                  <th class="py-2.5 px-2 text-center w-16">Jam</th>
+                  <th class="py-2.5 px-2 text-right w-24">Jumlah (RM)</th>
+                  <th class="py-2.5 px-2 text-center w-12">Padam</th>
+                </tr>
+              </thead>
+              <tbody id="batchSummaryBody" class="divide-y divide-slate-100"></tbody>
+              <tfoot>
+                <tr class="bg-slate-50 border-t-2 border-slate-300 font-extrabold text-slate-900">
+                  <td colspan="7" class="py-2.5 px-3 text-right uppercase">Jumlah Keseluruhan (RM):</td>
+                  <td id="batchGrandTotal" class="py-2.5 px-2 text-right text-emerald-700 font-mono">0.00</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div class="flex justify-end">
+            <button type="button" onclick="generateSummaryPdf()"
+              class="px-5 py-3 rounded-xl bg-[#f37021] hover:bg-[#d95f16] text-white font-bold text-xs shadow-sm flex items-center gap-2 transition">
+              <span>📄</span> Muat Turun PDF Summary (Format PPP)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Paparan Gambar Besar Untuk Admin -->
+  <div id="photoModal" onclick="closePhotoModal()" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-md w-full p-4 shadow-xl">
+      <div class="flex justify-between items-center mb-3">
+        <h4 id="photoModalTitle" class="text-xs font-bold text-slate-800">Bukti Gambar Staf</h4>
+        <button onclick="closePhotoModal()" class="text-slate-400 hover:text-slate-700 font-bold text-sm">✖</button>
+      </div>
+      <img id="photoModalImg" src="" alt="Bukti Gambar" class="w-full max-h-80 object-contain rounded-xl bg-slate-900" />
+    </div>
+  </div>
+
+  <script>
+    // Konfigurasi Supabase Uniparcel KKTTF
+    const SUPABASE_URL = 'https://zgcqrdhvkligtgbscieg.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpnY3FyZGh2a2xpZ3RnYnNjaWVnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMTU0MTUsImV4cCI6MjExMTg5MTQxNX0.JVHwRiN9JOLriu-fISOn_N4zRhUBQWodgi7GE1NZXr8';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const RATE_PER_HOUR = 5.00;
+    const ADMIN_PASS_KEY = 'kkttf_admin_password_v1';
+    const SAVED_STAFF_KEY = 'kkttf_saved_staff_v1';
+
+    let verifiedGPS = null;
+    let uploadedSelfie = null;
+    let mediaStream = null;
+    let isAdminUnlocked = false;
+    let cachedAdminLogs = [];
+    let batchSummaryRows = [];
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getAdminPassword() {
+      return localStorage.getItem(ADMIN_PASS_KEY) || 'kkttf2026';
+    }
+
+    function refreshClock() {
+      const now = new Date();
+      document.getElementById('liveTime').textContent = now.toLocaleTimeString('en-GB');
+      document.getElementById('liveDate').textContent = now.toLocaleDateString('ms-MY', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+    }
+    setInterval(refreshClock, 1000);
+    refreshClock();
+
+    const today = new Date();
+    document.getElementById('adminMonthFilter').value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+
+    function switchTab(mode) {
+      const staffSec = document.getElementById('portalStaff');
+      const loginGate = document.getElementById('adminLoginGate');
+      const adminSec = document.getElementById('panelAdmin');
+      const btnStaff = document.getElementById('btnNavStaff');
+      const btnAdmin = document.getElementById('btnNavAdmin');
+
+      if (mode === 'staff') {
+        staffSec.classList.remove('hidden');
+        loginGate.classList.add('hidden');
+        adminSec.classList.add('hidden');
+        btnStaff.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#f37021] text-white shadow transition';
+        btnAdmin.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-blue-200 hover:text-white transition';
+        syncAllFromDatabase();
+      } else {
+        stopLiveCamera();
+        staffSec.classList.add('hidden');
+        btnAdmin.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#f37021] text-white shadow transition';
+        btnStaff.className = 'flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold text-blue-200 hover:text-white transition';
+
+        if (isAdminUnlocked) {
+          loginGate.classList.add('hidden');
+          adminSec.classList.remove('hidden');
+          renderAdminPanel();
+        } else {
+          adminSec.classList.add('hidden');
+          loginGate.classList.remove('hidden');
+          document.getElementById('adminPasswordInput').value = '';
+          document.getElementById('adminLoginError').classList.add('hidden');
+        }
+      }
+    }
+
+    function verifyAdminPassword(e) {
+      e.preventDefault();
+      const entered = document.getElementById('adminPasswordInput').value;
+      if (entered === getAdminPassword()) {
+        isAdminUnlocked = true;
+        document.getElementById('adminLoginGate').classList.add('hidden');
+        document.getElementById('panelAdmin').classList.remove('hidden');
+        renderAdminPanel();
+      } else {
+        document.getElementById('adminLoginError').classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      isAdminUnlocked = false;
+      switchTab('admin');
+    }
+
+    function changeAdminPassword() {
+      const current = prompt('Masukkan kata laluan admin semasa:');
+      if (current === null) return;
+      if (current !== getAdminPassword()) {
+        alert('Kata laluan semasa tidak tepat!');
+        return;
+      }
+      const newPass = prompt('Masukkan kata laluan admin baharu (minimum 4 aksara):');
+      if (!newPass || newPass.trim().length < 4) {
+        alert('Kata laluan baharu terlalu pendek.');
+        return;
+      }
+      localStorage.setItem(ADMIN_PASS_KEY, newPass.trim());
+      alert('Kata laluan Admin berjaya ditukar!');
+    }
+
+    // ==================== FUNGSI SIMPAN NAMA PANTAS (SUPABASE) ====================
+    let cachedStaffList = [];
+
+    function getLocalStaffList() {
+      try {
+        const raw = localStorage.getItem(SAVED_STAFF_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    async function loadStaffListFromDB() {
+      try {
+        const { data, error } = await db
+          .from('staff_list')
+          .select('id, username')
+          .order('username', { ascending: true });
+
+        if (error) throw error;
+
+        cachedStaffList = data || [];
+        localStorage.setItem(SAVED_STAFF_KEY, JSON.stringify(cachedStaffList.map(s => s.username)));
+        renderQuickStaffList();
+      } catch (err) {
+        console.warn('Gagal muat staff_list dari Supabase, guna cache tempatan:', err.message);
+        cachedStaffList = getLocalStaffList().map(u => ({ id: null, username: u }));
+        renderQuickStaffList();
+      }
+    }
+
+    async function persistStaffName(name) {
+      const cleanName = name.trim();
+      if (!cleanName) return 'empty';
+
+      try {
+        const { data: existing, error: checkErr } = await db
+          .from('staff_list')
+          .select('id, username')
+          .ilike('username', cleanName);
+
+        if (checkErr) throw checkErr;
+
+        if (existing && existing.length > 0) {
+          await loadStaffListFromDB();
+          return 'exists';
+        }
+
+        const { error: insertErr } = await db
+          .from('staff_list')
+          .insert([{ username: cleanName }]);
+
+        if (insertErr) throw insertErr;
+
+        await loadStaffListFromDB();
+        return 'added';
+      } catch (err) {
+        console.error('Simpan nama ke Supabase gagal:', err.message);
+        const list = getLocalStaffList();
+        const exists = list.some(item => item.toLowerCase() === cleanName.toLowerCase());
+        if (!exists) {
+          list.push(cleanName);
+          localStorage.setItem(SAVED_STAFF_KEY, JSON.stringify(list));
+        }
+        cachedStaffList = list.map(u => ({ id: null, username: u }));
+        renderQuickStaffList();
+        return exists ? 'exists' : 'local_only';
+      }
+    }
+
+    async function saveNewStaffManual() {
+      const input = document.getElementById('staffUsername');
+      const name = input.value.trim();
+      if (!name) {
+        alert('Sila taip username terlebih dahulu sebelum klik "+ Simpan Nama".');
+        return;
+      }
+
+      const status = await persistStaffName(name);
+      if (status === 'added') {
+        alert(`Nama "${name}" berjaya disimpan ke Supabase! Semua peranti akan nampak nama ini.`);
+      } else if (status === 'exists') {
+        alert(`Nama "${name}" sudah ada dalam senarai pilihan pantas.`);
+      } else if (status === 'local_only') {
+        alert(`Nama "${name}" disimpan di peranti ini sahaja kerana jadual "staff_list" belum dapat diakses di Supabase (pastikan RLS dimatikan).`);
+      }
+    }
+
+    async function removeSavedStaff(index) {
+      const item = cachedStaffList[index];
+      if (!item) return;
+      if (!confirm(`Padam nama "${item.username}" daripada senarai pilihan pantas untuk semua pengguna?`)) return;
+
+      if (item.id !== null) {
+        const { error } = await db.from('staff_list').delete().eq('id', item.id);
+        if (error) {
+          alert('Gagal memadam nama: ' + error.message);
+          return;
+        }
+        await loadStaffListFromDB();
+      } else {
+        const list = getLocalStaffList();
+        list.splice(index, 1);
+        localStorage.setItem(SAVED_STAFF_KEY, JSON.stringify(list));
+        cachedStaffList = list.map(u => ({ id: null, username: u }));
+        renderQuickStaffList();
+      }
+    }
+
+    function selectQuickStaff(name) {
+      document.getElementById('staffUsername').value = name;
+    }
+
+    function renderQuickStaffList() {
+      const container = document.getElementById('quickStaffList');
+      if (cachedStaffList.length === 0) {
+        container.innerHTML = `<span class="text-[11px] text-slate-400">Tip: Klik "+ Simpan Nama" untuk simpan username anda ke senarai pantas semua peranti.</span>`;
+        return;
+      }
+
+      container.innerHTML = cachedStaffList.map((item, idx) => {
+        const safeJs = item.username.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safeHtml = escapeHtml(item.username);
+        return `
+          <div class="inline-flex items-center bg-slate-100 border border-slate-200 rounded-full text-xs font-semibold text-slate-700 overflow-hidden">
+            <button type="button" onclick="selectQuickStaff('${safeJs}')"
+              class="px-3 py-1 hover:bg-slate-200 transition">
+              ${safeHtml}
+            </button>
+            <button type="button" onclick="removeSavedStaff(${idx})" title="Padam nama ini"
+              class="pr-2.5 pl-1 py-1 text-slate-400 hover:text-rose-600 font-bold transition">
+              ×
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== FUNGSI GPS ====================
+    function setGPSVerified(lat, lng, labelText) {
+      const latNum = Number(lat.toFixed(5));
+      const lngNum = Number(lng.toFixed(5));
+      const coordsText = `${latNum.toFixed(5)}, ${lngNum.toFixed(5)}`;
+
+      verifiedGPS = {
+        latitude: latNum,
+        longitude: lngNum,
+        text: coordsText
+      };
+
+      document.getElementById('gpsCoordDisplay').textContent = coordsText;
+      document.getElementById('gpsLocationLabel').textContent = labelText;
+      const pill = document.getElementById('gpsStatusPill');
+      pill.textContent = 'GPS KKTTF Disahkan';
+      pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+      const mapEl = document.getElementById('mapLink');
+      mapEl.href = `https://maps.google.com/?q=${latNum},${lngNum}`;
+      mapEl.classList.remove('hidden');
+    }
+
+    function detectRealGPS() {
+      if (!navigator.geolocation) {
+        alert('Pelayar anda tidak menyokong pengesanan GPS.');
+        return;
+      }
+      document.getElementById('gpsLocationLabel').textContent = 'Sedang mengesan lokasi semasa...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          setGPSVerified(lat, lng, `${lat.toFixed(5)}, ${lng.toFixed(5)} (Lokasi Semasa Staf KKTTF)`);
+        },
+        (err) => {
+          document.getElementById('gpsLocationLabel').textContent = 'Akses GPS gagal/disekat. Sila benarkan kebenaran Lokasi pada pelayar dan cuba lagi.';
+          console.error('GPS Error:', err.message);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    // ==================== FUNGSI KAMERA & GAMBAR ====================
+    async function toggleLiveCamera() {
+      const videoEl = document.getElementById('cameraStream');
+      const btnToggle = document.getElementById('btnToggleCamera');
+      const btnSnap = document.getElementById('btnSnapPhoto');
+
+      if (mediaStream) {
+        stopLiveCamera();
+        return;
+      }
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        videoEl.srcObject = mediaStream;
+        videoEl.classList.remove('hidden');
+        document.getElementById('selfiePreview').classList.add('hidden');
+        document.getElementById('selfiePlaceholder').classList.add('hidden');
+        btnToggle.innerHTML = '<span>✖</span> Tutup Kamera';
+        btnSnap.classList.remove('hidden');
+      } catch (err) {
+        alert('Tidak dapat akses kamera. Sila pastikan kebenaran kamera dibenarkan pada pelayar anda.');
+      }
+    }
+
+    function stopLiveCamera() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      const videoEl = document.getElementById('cameraStream');
+      videoEl.classList.add('hidden');
+      document.getElementById('btnToggleCamera').innerHTML = '<span>📹</span> Buka Kamera';
+      document.getElementById('btnSnapPhoto').classList.add('hidden');
+      if (!uploadedSelfie) {
+        document.getElementById('selfiePlaceholder').classList.remove('hidden');
+      } else {
+        document.getElementById('selfiePreview').classList.remove('hidden');
+      }
+    }
+
+    function captureLivePhoto() {
+      const videoEl = document.getElementById('cameraStream');
+      const canvasEl = document.getElementById('cameraCanvas');
+
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+      if (!vw || !vh) {
+        alert('Kamera belum bersedia. Sila tunggu sebentar dan cuba tangkap semula.');
+        return;
+      }
+
+      const maxDim = 480;
+      if (vw >= vh) {
+        canvasEl.width = maxDim;
+        canvasEl.height = Math.round((vh / vw) * maxDim);
+      } else {
+        canvasEl.height = maxDim;
+        canvasEl.width = Math.round((vw / vh) * maxDim);
+      }
+
+      canvasEl.getContext('2d').drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+      uploadedSelfie = canvasEl.toDataURL('image/jpeg', 0.7);
+
+      const img = document.getElementById('selfiePreview');
+      img.src = uploadedSelfie;
+      img.classList.remove('hidden');
+
+      const pill = document.getElementById('photoStatusPill');
+      pill.textContent = 'Gambar Sedia';
+      pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+
+      stopLiveCamera();
+    }
+
+    function resetPhotoAfterAction() {
+      uploadedSelfie = null;
+      const img = document.getElementById('selfiePreview');
+      img.src = '';
+      img.classList.add('hidden');
+      document.getElementById('selfiePlaceholder').classList.remove('hidden');
+      const pill = document.getElementById('photoStatusPill');
+      pill.textContent = 'Belum Ada Gambar';
+      pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-600';
+    }
+
+    // ==================== FUNGSI PANGKALAN DATA SUPABASE ====================
+    async function syncAllFromDatabase() {
+      const statusEl = document.getElementById('dbConnectionStatus');
+      try {
+        await loadStaffListFromDB();
+
+        const { data: activeData, error: activeErr } = await db
+          .from('active_shifts')
+          .select('*')
+          .order('id', { ascending: true });
+
+        if (activeErr) throw activeErr;
+        renderActiveStaffUI(activeData || []);
+
+        const { data: logData, error: logErr } = await db
+          .from('attendance_logs')
+          .select('id, username, clock_in, clock_out, hours, pay')
+          .order('id', { ascending: false })
+          .limit(6);
+
+        if (logErr) throw logErr;
+        renderRecentLogsUI(logData || []);
+
+        statusEl.textContent = '● Supabase Disambung';
+        statusEl.className = 'text-[11px] font-semibold text-emerald-600';
+      } catch (err) {
+        statusEl.textContent = '● Ralat Sambungan DB';
+        statusEl.className = 'text-[11px] font-semibold text-rose-600';
+        document.getElementById('activeStaffListContainer').innerHTML = `
+          <p class="text-xs text-rose-200 leading-relaxed">
+            Gagal membaca jadual Supabase: <strong>${err.message}</strong>. Pastikan jadual <code>active_shifts</code> dan <code>attendance_logs</code> telah dicipta dan RLS dimatikan.
+          </p>
+        `;
+      }
+    }
+
+    function renderActiveStaffUI(activeList) {
+      const badge = document.getElementById('statusBadge');
+      const countPill = document.getElementById('activeCountPill');
+      const container = document.getElementById('activeStaffListContainer');
+
+      countPill.textContent = `${activeList.length} Orang`;
+
+      if (activeList.length === 0) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-400"></span> Belum Clock In`;
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600';
+        container.innerHTML = `
+          <p class="text-xs text-blue-100 leading-relaxed">
+            Belum ada staf bertugas. Masukkan username, sahkan GPS & ambil gambar bukti, kemudian tekan <span class="text-emerald-400 font-extrabold">CLOCK IN</span>.
+          </p>
+        `;
+        return;
+      }
+
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> ${activeList.length} Staf Bertugas`;
+      badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+
+      container.innerHTML = activeList.map(staf => {
+        const timeStr = new Date(staf.clock_in).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        return `
+          <div class="bg-white/10 border border-white/15 rounded-xl p-3 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-extrabold text-white flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span>${escapeHtml(staf.username)}</span>
+              </div>
+              <div class="text-[11px] text-blue-200 mt-0.5">
+                Masuk: ${timeStr} • 📷 Gambar IN Disimpan
+              </div>
+            </div>
+            <button type="button" onclick="selectForClockOut('${staf.username.replace(/'/g, "\\'")}')"
+              class="px-3 py-1.5 rounded-lg bg-[#e15b4b] hover:bg-[#c94a3b] text-white text-[11px] font-bold shadow-sm transition shrink-0">
+              Pilih Clock Out
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectForClockOut(name) {
+      document.getElementById('staffUsername').value = name;
+      alert(`Nama "${name}" dipilih.\n\nSila sahkan GPS dan ambil gambar selfie Clock Out terlebih dahulu, kemudian tekan butang merah CLOCK OUT.`);
+    }
+
+    async function clockInAction() {
+      const usernameInput = document.getElementById('staffUsername');
+      const username = usernameInput.value.trim();
+      if (!username) {
+        alert('Sila masukkan Username Staf KKTTF terlebih dahulu.');
+        return;
+      }
+      if (!verifiedGPS) {
+        alert('Sila sahkan Lokasi GPS KKTTF terlebih dahulu.');
+        return;
+      }
+      if (!uploadedSelfie) {
+        alert('Sila ambil Gambar Selfie terlebih dahulu sebelum Clock In!');
+        return;
+      }
+
+      const btnIn = document.getElementById('btnClockIn');
+      btnIn.disabled = true;
+
+      try {
+        const { data: existing, error: existErr } = await db
+          .from('active_shifts')
+          .select('username')
+          .ilike('username', username);
+
+        if (existErr) throw existErr;
+
+        if (existing && existing.length > 0) {
+          alert(`Staf "${existing[0].username}" sudah Clock In dan sedang bertugas!`);
+          return;
+        }
+
+        const { error } = await db.from('active_shifts').insert([{
+          username: username,
+          clock_in: new Date().toISOString(),
+          latitude_in: verifiedGPS.latitude,
+          longitude_in: verifiedGPS.longitude,
+          photo_in: uploadedSelfie
+        }]);
+
+        if (error) throw error;
+
+        await persistStaffName(username);
+        usernameInput.value = '';
+        resetPhotoAfterAction();
+        await syncAllFromDatabase();
+        alert(`Berjaya Clock In untuk ${username}!\nRekod dan GPS (${verifiedGPS.text}) telah disimpan ke Supabase.`);
+      } catch (err) {
+        console.error('Clock In Error:', err);
+        alert('Ralat semasa Clock In: ' + err.message);
+      } finally {
+        btnIn.disabled = false;
+      }
+    }
+
+    async function clockOutAction() {
+      const username = document.getElementById('staffUsername').value.trim();
+      if (!username) {
+        alert('Sila taip Username anda di kotak (1) atau tekan "Pilih Clock Out" di panel kanan.');
+        return;
+      }
+      if (!verifiedGPS) {
+        alert('Sila tekan "Detect GPS Sekarang" terlebih dahulu sebelum Clock Out!');
+        return;
+      }
+      if (!uploadedSelfie) {
+        alert(`Sila ambil Gambar Selfie Clock Out untuk "${username}" sebelum menekan butang Clock Out!`);
+        return;
+      }
+
+      const btnOut = document.getElementById('btnClockOut');
+      btnOut.disabled = true;
+
+      try {
+        const { data: activeRows, error: fetchErr } = await db
+          .from('active_shifts')
+          .select('*')
+          .ilike('username', username);
+
+        if (fetchErr) throw fetchErr;
+        if (!activeRows || activeRows.length === 0) {
+          alert(`Username "${username}" tidak ditemui dalam senarai staf yang sedang bertugas.`);
+          return;
+        }
+
+        const session = activeRows[0];
+        const outTime = new Date();
+        const inTime = new Date(session.clock_in);
+        const diffMs = Math.max(0, outTime - inTime);
+
+        const hoursFixed = Math.floor(diffMs / (1000 * 60 * 60));
+        const payFixed = parseFloat((hoursFixed * RATE_PER_HOUR).toFixed(2));
+        const totalMins = Math.floor(diffMs / (1000 * 60));
+        const extraMins = totalMins % 60;
+
+        const { error: insertErr } = await db.from('attendance_logs').insert([{
+          username: session.username,
+          clock_in: session.clock_in,
+          clock_out: outTime.toISOString(),
+          latitude_in: session.latitude_in,
+          longitude_in: session.longitude_in,
+          latitude_out: verifiedGPS.latitude,
+          longitude_out: verifiedGPS.longitude,
+          photo_in: session.photo_in,
+          photo_out: uploadedSelfie,
+          hours: hoursFixed,
+          pay: payFixed
+        }]);
+
+        if (insertErr) throw insertErr;
+
+        await db.from('active_shifts').delete().eq('id', session.id);
+
+        document.getElementById('staffUsername').value = '';
+        resetPhotoAfterAction();
+        await syncAllFromDatabase();
+
+        alert(
+          `Clock Out Selesai untuk ${session.username}!\n` +
+          `Tempoh Sebenar: ${hoursFixed} jam ${extraMins} minit\n` +
+          `Jam Dikira (Genap): ${hoursFixed} jam\n` +
+          `Gaji Dikira (RM5/jam): RM ${payFixed.toFixed(2)}`
+        );
+      } catch (err) {
+        console.error('Attendance Log Error:', err);
+        alert('Ralat semasa Clock Out: ' + err.message);
+      } finally {
+        btnOut.disabled = false;
+      }
+    }
+
+    function renderRecentLogsUI(recent) {
+      const container = document.getElementById('recentLogsList');
+      document.getElementById('recentCountLabel').textContent = `${recent.length} rekod terbaru`;
+
+      if (recent.length === 0) {
+        container.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">Belum ada rekod kehadiran di Uniparcel KKTTF.</div>`;
+        return;
+      }
+
+      container.innerHTML = recent.map(r => {
+        const dIn = new Date(r.clock_in);
+        const initial = r.username.charAt(0).toUpperCase();
+        const dateStr = dIn.toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' });
+        const timeStr = dIn.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        return `
+          <div class="py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-indigo-50 text-[#1b3168] font-bold text-xs flex items-center justify-center shrink-0">
+                ${initial}
+              </div>
+              <div>
+                <div class="text-xs font-bold text-slate-900">${escapeHtml(r.username)}</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">${dateStr} • Masuk ${timeStr}</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs font-extrabold text-slate-800">${Number(r.hours).toFixed(0)}j</div>
+              <div class="text-[10px] text-emerald-600 font-semibold">📷 IN & OUT</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openPhotoModal(title, imgSrc) {
+      if (!imgSrc) {
+        alert('Tiada fail gambar disimpan untuk rekod ini.');
+        return;
+      }
+      document.getElementById('photoModalTitle').textContent = title;
+      document.getElementById('photoModalImg').src = imgSrc;
+      document.getElementById('photoModal').classList.remove('hidden');
+    }
+
+    function closePhotoModal() {
+      document.getElementById('photoModal').classList.add('hidden');
+    }
+
+    async function renderAdminPanel() {
+      const monthVal = document.getElementById('adminMonthFilter').value;
+      const { data: allLogs, error } = await db
+        .from('attendance_logs')
+        .select('*')
+        .order('id', { ascending: false });
+
+      if (error) {
+        alert('Gagal memuatkan data admin: ' + error.message);
+        return;
+      }
+
+      const filtered = (allLogs || []).filter(r => r.clock_in && r.clock_in.startsWith(monthVal));
+      cachedAdminLogs = filtered;
+
+      const map = {};
+      filtered.forEach(item => {
+        const k = item.username.toLowerCase();
+        if (!map[k]) map[k] = { username: item.username, days: 0, hours: 0 };
+        map[k].days += 1;
+        map[k].hours += Number(item.hours || 0);
+      });
+
+      const summary = Object.values(map);
+      const tbody = document.getElementById('adminSummaryBody');
+      const select = document.getElementById('selectAuditStaff');
+      select.innerHTML = '<option value="">-- Pilih Staf KKTTF --</option>';
+
+      if (summary.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400">Tiada rekod pada bulan ini.</td></tr>`;
+      } else {
+        tbody.innerHTML = summary.map(s => {
+          const totalPay = (s.hours * RATE_PER_HOUR).toFixed(2);
+          select.innerHTML += `<option value="${escapeHtml(s.username)}">${escapeHtml(s.username)} (${s.hours.toFixed(0)} jam = RM ${totalPay})</option>`;
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-4 font-bold text-slate-800">${escapeHtml(s.username)}</td>
+              <td class="py-3 px-4 text-slate-600">${s.days} shift</td>
+              <td class="py-3 px-4 font-bold text-[#1b3168]">${s.hours.toFixed(0)} jam</td>
+              <td class="py-3 px-4 font-extrabold text-emerald-600">RM ${totalPay}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const photoBody = document.getElementById('adminPhotoLogsBody');
+      if (filtered.length === 0) {
+        photoBody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">Tiada log gambar pada bulan ini.</td></tr>`;
+      } else {
+        photoBody.innerHTML = filtered.map((r, i) => {
+          const dIn = new Date(r.clock_in);
+          const dOut = new Date(r.clock_out);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(r.username)}</td>
+              <td class="py-2.5 px-3 text-slate-600">
+                ${dIn.toLocaleDateString('ms-MY')}<br/>
+                <span class="text-[11px] text-slate-400">${dIn.toLocaleTimeString('en-GB')} - ${dOut.toLocaleTimeString('en-GB')}</span>
+              </td>
+              <td class="py-2.5 px-3 font-bold text-[#1b3168]">${Number(r.hours).toFixed(0)}j</td>
+              <td class="py-2.5 px-3">
+                <button onclick="openPhotoModal('Gambar Clock In: ${r.username.replace(/'/g, "\\'")}', cachedAdminLogs[${i}].photo_in)" class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 font-bold hover:bg-emerald-100">👁️ Lihat IN</button>
+              </td>
+              <td class="py-2.5 px-3">
+                <button onclick="openPhotoModal('Gambar Clock Out: ${r.username.replace(/'/g, "\\'")}', cachedAdminLogs[${i}].photo_out)" class="px-2.5 py-1 rounded bg-rose-50 text-rose-700 font-bold hover:bg-rose-100">👁️ Lihat OUT</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // ==================== HELPER PENGEKSTRAKAN PDF ====================
+    async function extractPdfLines(file) {
+      const buf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      let text = '';
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        const rows = [];
+
+        content.items.forEach(item => {
+          const str = (item.str || '').trim();
+          if (!str) return;
+          const y = item.transform ? item.transform[5] : 0;
+          const x = item.transform ? item.transform[4] : 0;
+          let row = rows.find(r => Math.abs(r.y - y) <= 4);
+          if (!row) {
+            row = { y, items: [] };
+            rows.push(row);
+          }
+          row.items.push({ x, str });
+        });
+
+        rows.sort((a, b) => b.y - a.y);
+        const pageLines = rows.map(r => {
+          r.items.sort((a, b) => a.x - b.x);
+          return r.items.map(it => it.str).join(' ');
+        });
+        text += pageLines.join('\n') + '\n';
+      }
+      return text;
+    }
+
+    function extractClaimMetrics(text) {
+      const totalMatches = [...text.matchAll(/JUMLAH\s+JAM\s+BERTUGAS\s*[:\-]?\s*(\d+(?:\.\d+)?)(?:\s*(?:JAM|HOURS|HRS|J))?\b/gi)]
+        .map(m => parseFloat(m[1]));
+
+      let pdfHours = null;
+      if (totalMatches.length > 0) {
+        pdfHours = Math.max(...totalMatches);
+      } else {
+        const rowHours = text
+          .split('\n')
+          .map(line => line.match(/^\s*\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b.*?(\d+(?:\.\d+)?)\s*(?:JAM|HOURS|HRS|J)?\s*$/i))
+          .filter(Boolean)
+          .map(m => parseFloat(m[1]));
+
+        if (rowHours.length > 0) {
+          pdfHours = parseFloat(rowHours.reduce((a, b) => a + b, 0).toFixed(2));
+        } else {
+          const hoursFound = [...text.matchAll(/(\d+(?:\.\d+)?)\s*(?:jam|hours|hrs|j)\b/gi)].map(m => parseFloat(m[1]));
+          if (hoursFound.length > 0) {
+            pdfHours = Math.max(...hoursFound);
+          }
+        }
+      }
+
+      const eqMatch = text.match(/X\s*RM\s*\d+(?:\.\d{1,2})?\s*=\s*(?:RM\s*)?(\d+(?:,\d{3})*(?:\.\d{1,2})?)/i);
+      const textWithoutRate = text.replace(/(?:X|×|@)\s*RM\s*\d+(?:,\d{3})*(?:\.\d{1,2})?/gi, '');
+      const rmFound = [...textWithoutRate.matchAll(/RM\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)/gi)]
+        .map(m => parseFloat(m[1].replace(/,/g, '')));
+
+      let pdfPay = null;
+      let isCalculatedFromHours = false;
+
+      if (eqMatch) {
+        pdfPay = parseFloat(eqMatch[1].replace(/,/g, ''));
+      } else if (rmFound.length > 0) {
+        pdfPay = Math.max(...rmFound);
+      } else if (pdfHours !== null) {
+        pdfPay = parseFloat((pdfHours * RATE_PER_HOUR).toFixed(2));
+        isCalculatedFromHours = true;
+      }
+
+      return { pdfHours, pdfPay, isCalculatedFromHours };
+    }
+
+    async function auditPdfClaim() {
+      const user = document.getElementById('selectAuditStaff').value;
+      const fileEl = document.getElementById('pdfClaimFile');
+
+      if (!user) {
+        alert('Sila pilih username staf untuk disemak!');
+        return;
+      }
+      if (!fileEl.files || fileEl.files.length === 0) {
+        alert('Sila muat naik fail PDF Borang Claim Gaji!');
+        return;
+      }
+
+      const text = await extractPdfLines(fileEl.files[0]);
+      const userLogs = cachedAdminLogs.filter(r => r.username.toLowerCase() === user.toLowerCase());
+      const sysHours = userLogs.reduce((acc, cur) => acc + Number(cur.hours || 0), 0);
+      const sysPay = parseFloat((sysHours * RATE_PER_HOUR).toFixed(2));
+
+      const { pdfHours, pdfPay, isCalculatedFromHours } = extractClaimMetrics(text);
+      const hasName = text.toLowerCase().includes(user.toLowerCase());
+
+      document.getElementById('auditResultBox').classList.remove('hidden');
+      document.getElementById('resSysUser').textContent = user;
+      document.getElementById('resSysHours').textContent = `${sysHours.toFixed(0)} jam`;
+      document.getElementById('resSysPay').textContent = `RM ${sysPay.toFixed(2)}`;
+      document.getElementById('resPdfName').innerHTML = hasName
+        ? `<span class="text-emerald-600">✅ Nama Dijumpai</span>`
+        : `<span class="text-amber-600">⚠️ Nama Tidak Tepat</span>`;
+      document.getElementById('resPdfHours').textContent = pdfHours !== null ? `${pdfHours.toFixed(0)} jam` : 'Tidak dikesan';
+      document.getElementById('resPdfPay').textContent = pdfPay !== null
+        ? `RM ${pdfPay.toFixed(2)}${isCalculatedFromHours ? ` (${pdfHours.toFixed(0)}j × RM5)` : ''}`
+        : 'Tidak dikesan';
+      document.getElementById('rawPdfText').textContent = text.trim() || '(Tiada teks dikesan dalam PDF)';
+
+      const alertBox = document.getElementById('auditStatusAlert');
+      const diffEl = document.getElementById('resDiffPay');
+
+      if (pdfPay === null) {
+        alertBox.className = 'p-4 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 flex items-start gap-3';
+        alertBox.innerHTML = `<span class="text-xl">⚠️</span><div><h4 class="font-bold text-xs">Nilai RM / Jam Tidak Dikesan Dalam PDF</h4><p class="text-xs mt-0.5">Pastikan PDF mempunyai teks digital (bukan gambar imbasan) seperti "JUMLAH JAM BERTUGAS 47".</p></div>`;
+        diffEl.textContent = '-';
+      } else {
+        const diff = parseFloat((pdfPay - sysPay).toFixed(2));
+        if (Math.abs(diff) <= 0.05) {
+          alertBox.className = 'p-4 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 flex items-start gap-3';
+          alertBox.innerHTML = `<span class="text-xl">✅</span><div><h4 class="font-bold text-xs">SEPADAN! Borang Claim Sama Dengan Rekod Clock In/Out</h4><p class="text-xs mt-0.5">Tuntutan <strong>RM ${pdfPay.toFixed(2)}</strong> untuk <strong>${escapeHtml(user)}</strong> adalah tepat.</p></div>`;
+          diffEl.textContent = 'RM 0.00 (Sama)';
+          diffEl.className = 'font-extrabold text-sm text-emerald-600';
+        } else {
+          alertBox.className = 'p-4 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 flex items-start gap-3';
+          alertBox.innerHTML = `<span class="text-xl">❌</span><div><h4 class="font-bold text-xs">TIDAK SAMA! Terdapat Perbezaan Tuntutan</h4><p class="text-xs mt-0.5">PDF menuntut <strong>RM ${pdfPay.toFixed(2)}</strong>, tetapi rekod sistem ialah <strong>RM ${sysPay.toFixed(2)}</strong>.</p></div>`;
+          diffEl.textContent = `${diff > 0 ? '+' : ''}RM ${diff.toFixed(2)}`;
+          diffEl.className = 'font-extrabold text-sm text-rose-600';
+        }
+      }
+    }
+
+    // ==================== GABUNG SEMUA PDF -> PDF SUMMARY (PPP) ====================
+    function formatIcNumber(rawIc) {
+      const digits = String(rawIc || '').replace(/\D/g, '');
+      if (digits.length === 12) {
+        return `${digits.slice(0, 6)}-${digits.slice(6, 8)}-${digits.slice(8, 12)}`;
+      }
+      return String(rawIc || '').trim();
+    }
+
+    function formatDatePpp(dateObj) {
+      const months = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+      const day = dateObj.getDate();
+      const monthName = months[dateObj.getMonth()];
+      const yearShort = String(dateObj.getFullYear()).slice(-2);
+      return `${day}-${monthName}-${yearShort}`;
+    }
+
+        function parseStaffClaimDetails(text, filename) {
+      const namaMatch = text.match(/\bNama\b\s*:?\s*([\s\S]*?)(?=\bNo\.?\s*Matrik\b)/i);
+      const nama = namaMatch
+        ? namaMatch[1].replace(/[:\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase()
+        : filename.replace(/\.pdf$/i, '').toUpperCase();
+
+      // Pastikan No. Matrik mesti ada angka (elak tertangkap perkataan "KOLEJ")
+      const matrikMatch = text.match(/\bNo\.?\s*Matrik(?:\s*Pelajar)?\b[\s\S]{0,40}?([A-Z]*\d[A-Z0-9\-]{4,})/i);
+
+      // Cari IC format 011127-06-0638 atau 12 digit
+      const icMatch = text.match(/\b(\d{6}-\d{2}-\d{4})\b/) ||
+                      text.match(/\bNo\.?\s*Kad\s*Pengenalan\b[\s\S]{0,40}?(\d{12}|\d{6}-\d{2}-\d{4})/i);
+
+      // Cari No. Akaun Bank (biasanya 10–16 digit, bukan no telefon / IC)
+      const akaunMatch = text.match(/\bNo\.?\s*Akaun\s*Bank\b[\s\S]{0,40}?(\d[\d\s\-]{8,18}\d)/i);
+
+      // Cari Nama Bank yang mengandungi huruf (elak tertangkap nombor IC)
+      const bankMatch = text.match(/\bNama\s*Bank\b\s*[:\-]?\s*([A-Za-z][A-Za-z\s.&\/-]{1,30})(?=\n|\bNo\.?\s*Kad\s*Pengenalan\b|$)/i) ||
+                        text.match(/\b(RHB\s*BANK|CIMB\s*BANK|MAYBANK|BANK\s*ISLAM|BANK\s*RAKYAT|PUBLIC\s*BANK|AMBANK|HONG\s*LEONG(?:\s*BANK)?|BSN|RHB|CIMB)\b/i);
+
+      const { pdfHours, pdfPay } = extractClaimMetrics(text);
+
+      const tableSection = text.split(/PERAKUAN\s+PEMOHON/i)[0] || text;
+      const dates = [];
+      for (const m of tableSection.matchAll(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/g)) {
+        const d = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10) - 1;
+        let y = parseInt(m[3], 10);
+        if (y < 100) y += 2000;
+        const dt = new Date(y, mo, d);
+        if (!isNaN(dt.getTime()) && dt.getMonth() === mo && dt.getDate() === d) {
+          dates.push(dt);
+        }
+      }
+
+      return {
+        nama,
+        ic: formatIcNumber(icMatch ? icMatch[1] : ''),
+        matrik: matrikMatch ? matrikMatch[1].trim() : '',
+        bank: bankMatch ? bankMatch[1].replace(/[:]/g, '').trim().toUpperCase() : '',
+        akaun: akaunMatch ? akaunMatch[1].replace(/[\s\-]+/g, '').trim() : '',
+        hours: pdfHours !== null ? pdfHours : 0,
+        pay: pdfPay !== null ? pdfPay : 0,
+        dates
+      };
+    }
+
+      return {
+        nama,
+        ic: formatIcNumber(icMatch ? icMatch[1] : ''),
+        matrik: matrikMatch ? matrikMatch[1].trim() : '',
+        bank: bankMatch ? bankMatch[1].replace(/[:]/g, '').trim().toUpperCase() : '',
+        akaun: akaunMatch ? akaunMatch[1].replace(/\s+/g, '').trim() : '',
+        hours: pdfHours !== null ? pdfHours : 0,
+        pay: pdfPay !== null ? pdfPay : 0,
+        dates
+      };
+    }
+
+    async function parseBatchClaimPdfs() {
+      const fileEl = document.getElementById('batchClaimPdfs');
+      if (!fileEl.files || fileEl.files.length === 0) {
+        alert('Sila pilih sekurang-kurangnya satu fail PDF Borang Claim Staf!');
+        return;
+      }
+
+      const btn = document.getElementById('btnReadBatchPdfs');
+      btn.disabled = true;
+      btn.textContent = '⏳ Sedang membaca PDF...';
+
+      try {
+        const parsedRows = [];
+        const allDates = [];
+
+        for (const file of fileEl.files) {
+          const text = await extractPdfLines(file);
+          const item = parseStaffClaimDetails(text, file.name);
+          allDates.push(...item.dates);
+          parsedRows.push({
+            nama: item.nama,
+            ic: item.ic,
+            matrik: item.matrik,
+            bank: item.bank,
+            akaun: item.akaun,
+            hours: item.hours,
+            pay: item.pay
+          });
+        }
+
+        batchSummaryRows = parsedRows;
+
+        if (allDates.length > 0) {
+          allDates.sort((a, b) => a - b);
+          document.getElementById('summaryStartDate').value = formatDatePpp(allDates[0]);
+          document.getElementById('summaryEndDate').value = formatDatePpp(allDates[allDates.length - 1]);
+        }
+
+        document.getElementById('batchSummarySection').classList.remove('hidden');
+        renderBatchSummaryTable();
+      } catch (err) {
+        console.error('Batch PDF Error:', err);
+        alert('Ralat semasa membaca fail PDF: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📥 Baca & Gabung Semua PDF';
+      }
+    }
+
+    function updateBatchRow(index, field, value) {
+      if (!batchSummaryRows[index]) return;
+      if (field === 'hours') {
+        const h = parseFloat(value) || 0;
+        batchSummaryRows[index].hours = h;
+        batchSummaryRows[index].pay = parseFloat((h * RATE_PER_HOUR).toFixed(2));
+        renderBatchSummaryTable();
+        return;
+      }
+      if (field === 'pay') {
+        batchSummaryRows[index].pay = parseFloat(value) || 0;
+        updateBatchGrandTotal();
+        return;
+      }
+      batchSummaryRows[index][field] = value;
+    }
+
+    function removeBatchRow(index) {
+      batchSummaryRows.splice(index, 1);
+      renderBatchSummaryTable();
+    }
+
+    function addEmptyBatchRow() {
+      batchSummaryRows.push({
+        nama: '',
+        ic: '',
+        matrik: '',
+        bank: 'RHB BANK',
+        akaun: '',
+        hours: 0,
+        pay: 0
+      });
+      renderBatchSummaryTable();
+    }
+
+    function updateBatchGrandTotal() {
+      const total = batchSummaryRows.reduce((sum, r) => sum + Number(r.pay || 0), 0);
+      document.getElementById('batchGrandTotal').textContent = total.toFixed(2);
+    }
+
+    function renderBatchSummaryTable() {
+      const tbody = document.getElementById('batchSummaryBody');
+      if (batchSummaryRows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-slate-400">Tiada data. Sila muat naik PDF atau klik "+ Tambah Baris Manual".</td></tr>`;
+        updateBatchGrandTotal();
+        return;
+      }
+
+      tbody.innerHTML = batchSummaryRows.map((row, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-1.5 px-2 text-center font-bold text-slate-600">${idx + 1}</td>
+          <td class="py-1.5 px-1.5">
+            <input type="text" value="${escapeHtml(row.nama)}" oninput="updateBatchRow(${idx}, 'nama', this.value)"
+              class="w-full px-2 py-1 border border-slate-200 rounded text-[11px] font-semibold uppercase" />
+          </td>
+          <td class="py-1.5 px-1.5">
+            <input type="text" value="${escapeHtml(row.ic)}" oninput="updateBatchRow(${idx}, 'ic', this.value)"
+              class="w-full px-2 py-1 border border-slate-200 rounded text-[11px] font-mono" />
+          </td>
+          <td class="py-1.5 px-1.5">
+            <input type="text" value="${escapeHtml(row.matrik)}" oninput="updateBatchRow(${idx}, 'matrik', this.value)"
+              class="w-full px-2 py-1 border border-slate-200 rounded text-[11px] font-mono" />
+          </td>
+          <td class="py-1.5 px-1.5">
+            <input type="text" value="${escapeHtml(row.bank)}" oninput="updateBatchRow(${idx}, 'bank', this.value)"
+              class="w-full px-2 py-1 border border-slate-200 rounded text-[11px] uppercase" />
+          </td>
+          <td class="py-1.5 px-1.5">
+            <input type="text" value="${escapeHtml(row.akaun)}" oninput="updateBatchRow(${idx}, 'akaun', this.value)"
+              class="w-full px-2 py-1 border border-slate-200 rounded text-[11px] font-mono" />
+          </td>
+          <td class="py-1.5 px-1.5">
+            <input type="number" step="1" value="${Number(row.hours || 0)}" oninput="updateBatchRow(${idx}, 'hours', this.value)"
+              class="w-full px-2 py-1 border border-slate-200 rounded text-[11px] text-center font-bold" />
+          </td>
+          <td class="py-1.5 px-1.5">
+            <input type="number" step="0.01" value="${Number(row.pay || 0).toFixed(2)}" oninput="updateBatchRow(${idx}, 'pay', this.value)"
+              class="w-full px-2 py-1 border border-slate-200 rounded text-[11px] text-right font-mono font-bold text-emerald-700" />
+          </td>
+          <td class="py-1.5 px-2 text-center">
+            <button type="button" onclick="removeBatchRow(${idx})" class="text-rose-500 hover:text-rose-700 font-bold text-sm">✖</button>
+          </td>
+        </tr>
+      `).join('');
+
+      updateBatchGrandTotal();
+    }
+
+    function generateSummaryPdf() {
+      if (batchSummaryRows.length === 0) {
+        alert('Tiada data staf untuk dijana!');
+        return;
+      }
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert('Pustaka PDF (jsPDF) gagal dimuatkan. Sila semak sambungan internet dan segar semula halaman.');
+        return;
+      }
+
+      const startDate = document.getElementById('summaryStartDate').value.trim() || '-';
+      const endDate = document.getElementById('summaryEndDate').value.trim() || '-';
+      const tabung = document.getElementById('summaryTabung').value.trim() || '5029-00002';
+      const grandTotal = batchSummaryRows.reduce((sum, r) => sum + Number(r.pay || 0), 0);
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+      const leftX = 12;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.text('PUSAT PERUMAHAN PELAJAR (PPP)', leftX, 14);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text('SENARAI NAMA UNTUK PEMBAYARAN ELAUN PETUGAS UNIPARCEL', leftX, 20);
+
+      doc.setFontSize(8);
+      doc.text('TEMPOH TUGASAN', leftX, 24);
+      doc.text(':', 46, 24);
+      doc.text(startDate, 50, 24);
+      doc.text('HINGGA', 86, 24);
+      doc.text(endDate, 106, 24);
+
+      doc.text('TABUNG DIKENAKAN', leftX, 28);
+      doc.text(':', 46, 28);
+      doc.text(tabung, 50, 28);
+
+      doc.setFontSize(7.5);
+      doc.text('MOHON AMBIL PERHATIAN:', leftX, 34);
+      doc.text('*', leftX, 38);
+      doc.text('PASTIKAN NAMA ADALAH SEPERTI DI KAD PENGENALAN DAN NO KAD PENGENALAN ADALAH BETUL.', leftX + 7, 38);
+      doc.text('**', leftX, 41.8);
+      doc.text('PASTIKAN NAMA BANK DAN NO. AKAUN BANK ADALAH TEPAT SUPAYA AMAUN TUNTUTAN DAPAT DIKREDITKAN KE AKAUN PENERIMA.', leftX + 7, 41.8);
+
+      const bodyRows = batchSummaryRows.map((r, i) => [
+        String(i + 1),
+        String(r.nama || '').toUpperCase(),
+        String(r.ic || ''),
+        String(r.matrik || ''),
+        String(r.bank || '').toUpperCase(),
+        String(r.akaun || ''),
+        Number(r.pay || 0).toFixed(2)
+      ]);
+
+      bodyRows.push(['', '', '', '', '', '', grandTotal.toFixed(2)]);
+
+      doc.autoTable({
+        startY: 46,
+        margin: { left: 12, right: 12 },
+        head: [[
+          'BIL',
+          'NAMA',
+          'NO KAD PENGENALAN',
+          'NO. MATRIK PELAJAR',
+          'NAMA BANK',
+          'NO. AKAUN BANK',
+          'JUMLAH (RM)'
+        ]],
+        body: bodyRows,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 7.5,
+          textColor: [0, 0, 0],
+          lineColor: [70, 70, 70],
+          lineWidth: 0.2,
+          cellPadding: { top: 1.1, right: 1.8, bottom: 1.1, left: 1.8 },
+          valign: 'middle'
+        },
+        headStyles: {
+          fillColor: [0, 0, 0],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          halign: 'center',
+          fontSize: 7.5,
+          cellPadding: { top: 1.3, right: 1.8, bottom: 1.3, left: 1.8 }
+        },
+        columnStyles: {
+          0: { halign: 'center', cellWidth: 10 },
+          1: { halign: 'left', cellWidth: 88 },
+          2: { halign: 'center', cellWidth: 36 },
+          3: { halign: 'center', cellWidth: 36 },
+          4: { halign: 'center', cellWidth: 28 },
+          5: { halign: 'center', cellWidth: 42 },
+          6: { halign: 'right', cellWidth: 33 }
+        },
+        didParseCell: function (data) {
+          if (data.section === 'body' && data.row.index === bodyRows.length - 1 && data.column.index === 6) {
+            data.cell.styles.fontStyle = 'bold';
+          }
+        }
+      });
+
+      const fileDateTag = (endDate || 'Summary').replace(/[^a-zA-Z0-9\-]/g, '_');
+      doc.save(`Senarai_Elaun_Uniparcel_${fileDateTag}.pdf`);
+    }
+
+    syncAllFromDatabase();
+  </script>
+</body>
+</html>
